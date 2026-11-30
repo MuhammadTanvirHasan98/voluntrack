@@ -1,0 +1,29 @@
+'use client';
+import { useId, useState, type ReactNode } from 'react';
+import type { PageResult, Volunteer, VolunteerEvent, AttendanceCandidate } from '@/lib/management/types';
+import { Alert, useDebounce, useResource } from './ui';
+function Picker<T extends { _id: string }>({ label, endpoint, selected, title, subtitle, onSelect, onClear, extra, isDisabled }: { label: string; endpoint: string; selected?: T | null; title: (item: T) => string; subtitle: (item: T) => string; onSelect: (item: T) => void; onClear?: () => void; extra?: (item: T) => ReactNode; isDisabled?: (item: T) => boolean }) {
+  const [q, setQ] = useState(''), [open, setOpen] = useState(false), [page, setPage] = useState(1), [index, setIndex] = useState(0);
+  const query = useDebounce(q), listId = useId();
+  const { data, loading, error } = useResource<PageResult<T>>(open ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}&limit=20&page=${page}` : null);
+  function choose(item: T) { if (isDisabled?.(item)) return; onSelect(item); setQ(''); setPage(1); setIndex(0); setOpen(false); }
+  if (selected) return <div className="picker-selected"><span><strong>{title(selected)}</strong><small className="muted"> · {subtitle(selected)}</small></span>{onClear && <button type="button" aria-label={`Clear ${label}`} onClick={onClear}>×</button>}</div>;
+  return <div className="search-picker"><input role="combobox" aria-label={label} aria-controls={listId} aria-expanded={open} aria-autocomplete="list" aria-activedescendant={open && data?.items[index] ? `${listId}-${index}` : undefined} placeholder={label} value={q} onFocus={() => setOpen(true)} onChange={e => { setQ(e.target.value); setPage(1); setIndex(0); setOpen(true); }} onKeyDown={e => {
+    if (e.key === 'Escape') setOpen(false);
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setIndex(i => Math.min(i + 1, Math.max(0, (data?.items.length || 1) - 1))); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setIndex(i => Math.max(i - 1, 0)); }
+    if (e.key === 'Enter' && open && data?.items[index]) { e.preventDefault(); choose(data.items[index]); }
+  }}/>{open && <div className="search-results"><Alert message={error}/><div role="listbox" id={listId} aria-label={label}>{loading ? <p className="note" style={{ padding: 12 }}>Searching…</p> : data?.items.length ? data.items.map((item, i) => <button type="button" disabled={isDisabled?.(item)} role="option" id={`${listId}-${i}`} aria-selected={i === index} className={i === index ? 'focused-option' : ''} key={item._id} onClick={() => choose(item)}><span><strong>{title(item)}</strong><small>{subtitle(item)}</small>{extra?.(item)}</span><span aria-hidden="true">＋</span></button>) : <p className="note" style={{ padding: 12 }}>No matching records.</p>}</div>{data && data.total > 20 && <div className="picker-pagination"><button type="button" disabled={page === 1} onClick={() => { setPage(p => p - 1); setIndex(0); }}>Previous</button><small>{page} / {Math.ceil(data.total / 20)}</small><button type="button" disabled={page * 20 >= data.total} onClick={() => { setPage(p => p + 1); setIndex(0); }}>Next</button></div>}</div>}</div>;
+}
+export function EventPicker({ selected, onSelect, onClear, historical = false, all = false }: { selected?: VolunteerEvent | null; onSelect: (e: VolunteerEvent) => void; onClear?: () => void; historical?: boolean; all?: boolean }) {
+  return <Picker label="Search and select an event…" endpoint={all ? '/api/events' : historical ? '/api/events?attendance=historical' : '/api/events?status=Ongoing'} selected={selected} onSelect={onSelect} onClear={onClear} title={(e: VolunteerEvent) => e.name} subtitle={e => `${e.status} · ${e.paymentType === 'paid' ? 'Paid Event' : e.paymentType === 'unpaid' ? 'Unpaid Event' : 'Unclassified'}${e.location ? ' · ' + e.location : ''}`}/>;
+}
+export function VolunteerPicker({ onSelect, selected, onClear, attendanceDate, eventId }: { onSelect: (v: Volunteer) => void; selected?: Volunteer | null; onClear?: () => void; attendanceDate?: string; eventId?: string }) {
+  const contextual = !!attendanceDate;
+  const endpoint = '/api/volunteers?status=Active' + (contextual ? `&attendanceDate=${attendanceDate}&eventId=${eventId || ''}` : '');
+  return <Picker label="Search name, MIS ID, or contact number…" endpoint={endpoint} onSelect={onSelect} selected={selected} onClear={onClear} title={(v: Volunteer) => v.fullName} subtitle={v => `${v.misId || 'MIS pending'} · ${v.contactNumber}`} isDisabled={v => contextual && !!(v as AttendanceCandidate).alreadyAttended} extra={v => {
+    if (!contextual) return null;
+    const c = v as AttendanceCandidate;
+    return <><small className="candidate-stats">{attendanceDate?.slice(0, 7)}: {c.totalDutyDays} total · {c.paidDutyDays} paid · {c.unpaidDutyDays} unpaid · {c.totalDistinctEvents} events · {c.selectedEventDutyDays} days in selected event</small>{c.unclassifiedDutyDays > 0 && <small className="classification-warning">{c.unclassifiedDutyDays} unclassified days — totals may be incomplete</small>}<small className={c.alreadyAttended ? 'classification-warning' : ''}>{c.alreadyAttended ? `Already attended ${c.existingAttendance[0]?.eventName || 'an event'} on ${attendanceDate}` : `No attendance recorded on ${attendanceDate}`}</small></>;
+  }}/>;
+}

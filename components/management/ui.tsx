@@ -28,9 +28,8 @@ export function useResource<T>(url: string | null) {
     window.addEventListener('storage', storage);
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('voluntrack') : null;
     if (channel) channel.onmessage = listener;
-    window.addEventListener('voluntrack:changed', listener); window.addEventListener('focus', listener);
-    const timer = setInterval(listener, 30000);
-    return () => { clearTimeout(pending); channel?.close(); window.removeEventListener('storage', storage); window.removeEventListener('voluntrack:changed', listener); window.removeEventListener('focus', listener); clearInterval(timer); };
+    window.addEventListener('voluntrack:changed', listener);
+    return () => { clearTimeout(pending); channel?.close(); window.removeEventListener('storage', storage); window.removeEventListener('voluntrack:changed', listener); };
   }, [refresh]);
   useEffect(() => {
     if (!url) { setLoading(false); return; }

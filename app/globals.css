@@ -66,7 +66,7 @@ tbody tr:hover { background:#fcfdfb; }
 .record-link:hover,.text-button:hover { text-decoration:underline; }
 .person { display:flex; align-items:center; gap:11px; }
 .person strong { color:#44664f; font-size:11px; font-weight:600; display:block; }
-.person small { color:#96a28f; font-size:9px; display:block; margin-top:5px; }
+.person small { color:#96a28f; font-size:9px; display:block; margin-top:0; }
 .avatar { width:34px; height:34px; flex-shrink:0; border-radius:50%; background:#e6efe1; color:#779064; display:inline-flex; align-items:center; justify-content:center; object-fit:cover; font-size:11px; font-weight:650; border:2px solid white; }
 .avatar.large { width:76px; height:76px; font-size:25px; }
 .badge { padding:4px 8px; border-radius:5px; font-size:9px; display:inline-flex; line-height:1.5; white-space:nowrap; }
@@ -120,7 +120,7 @@ tbody tr:hover { background:#fcfdfb; }
 .picker-selected { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 13px; border:1px solid #bfd8c1; border-radius:7px; background:#f2f8ef; font-size:12px; }
 .picker-selected button { background:none; border:0; color:#78936c; font-size:18px; }
 .search-picker input { width:100%; }
-.search-results { background:#fff; border:1px solid #d8e5d7; border-radius:7px; max-height:280px; overflow:auto; box-shadow:0 5px 20px #29471b08; margin-top:5px; }
+.search-results { position:fixed; inset:auto; margin:0; padding:0; box-sizing:border-box; overscroll-behavior:contain; z-index:1000; background:#fff; border:1px solid #d8e5d7; border-radius:7px; max-height:260px; overflow:auto; box-shadow:0 5px 20px #29471b08; margin-top:0; }
 .search-results button { width:100%; text-align:left; border:0; border-bottom:1px solid #edf2e9; background:#fff; padding:12px; color:#4c704b; display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .search-results button:hover,.search-results button:focus-visible { background:#f1f7ee; }
 .search-results small { display:block; color:#95a68a; font-size:10px; margin-top:4px; }

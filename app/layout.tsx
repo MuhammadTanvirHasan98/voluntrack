@@ -1,7 +1,9 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
+import 'sweetalert2/dist/sweetalert2.min.css';
 import './globals.css';
+import { Notifications } from '@/components/management/notifications';
 import { Shell, Loading } from '@/components/management/ui';
 
 const geistSans = Geist({
@@ -28,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     >
       {/* Browser extensions may inject body attributes before hydration. */}
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <Notifications />
         <Suspense fallback={<Loading />}>
           <Shell>{children}</Shell>
         </Suspense>

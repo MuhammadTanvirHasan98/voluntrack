@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { notify } from './notifications';
 import { usePathname } from 'next/navigation';
 import {
   useCallback,
@@ -26,31 +27,44 @@ export async function api<T>(
   data?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(path, {
-    method,
-    cache: 'no-store',
-    signal,
-    headers:
-      data !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: data !== undefined ? JSON.stringify(data) : undefined,
-  });
-  const result = await response.json().catch(() => ({
-    error: 'The local server is unavailable. Restart npm run dev and retry.',
-  }));
-  if (!response.ok)
-    throw new RequestError(result.error || 'Request failed.', result.details);
-  if (method !== 'GET') {
-    window.dispatchEvent(new Event('voluntrack:changed'));
-    try {
-      localStorage.setItem('voluntrack:changed', String(Date.now()));
-    } catch {}
-    if (typeof BroadcastChannel !== 'undefined') {
-      const channel = new BroadcastChannel('voluntrack');
-      channel.postMessage('changed');
-      channel.close();
+  const toastId =
+    method !== 'GET' ? notify.loading('Saving changes…') : undefined;
+  try {
+    const response = await fetch(path, {
+      method,
+      cache: 'no-store',
+      signal,
+      headers:
+        data !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: data !== undefined ? JSON.stringify(data) : undefined,
+    });
+    const result = await response.json().catch(() => ({
+      error: 'The local server is unavailable. Restart npm run dev and retry.',
+    }));
+    if (!response.ok)
+      throw new RequestError(result.error || 'Request failed.', result.details);
+    if (method !== 'GET') {
+      notify.success(
+        method === 'DELETE'
+          ? 'Record removed successfully.'
+          : 'Changes saved successfully.',
+        { id: toastId },
+      );
+      window.dispatchEvent(new Event('voluntrack:changed'));
+      try {
+        localStorage.setItem('voluntrack:changed', String(Date.now()));
+      } catch {}
+      if (typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel('voluntrack');
+        channel.postMessage('changed');
+        channel.close();
+      }
     }
+    return result as T;
+  } catch (error) {
+    if (toastId !== undefined) notify.dismiss(toastId);
+    throw error;
   }
-  return result as T;
 }
 export function useResource<T>(url: string | null) {
   const [data, setData] = useState<T | null>(null),
@@ -204,10 +218,17 @@ export function Heading({
 export function Alert({
   message,
   success = false,
+  warning = false,
 }: {
   message?: string;
   success?: boolean;
+  warning?: boolean;
 }) {
+  useEffect(() => {
+    if (message && !success) {
+      (warning ? notify.warning : notify.error)(message, { id: message });
+    }
+  }, [message, success, warning]);
   return message ? (
     <div
       className={`message ${success ? 'success' : 'error'}`}

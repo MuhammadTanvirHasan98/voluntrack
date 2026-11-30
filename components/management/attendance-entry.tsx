@@ -1,4 +1,5 @@
 'use client';
+import { confirmDestructive, notify } from './notifications';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Volunteer, VolunteerEvent } from '@/lib/management/types';
@@ -78,7 +79,7 @@ export function AttendanceEntry({
     (error?.details as { conflicts?: Conflict[] })?.conflicts || [];
   async function submit() {
     if (!event || !selected.length) {
-      setError(new RequestError('Select an event and at least one volunteer.'));
+      notify.warning('Select an event and at least one volunteer.');
       return;
     }
     setBusy(true);
@@ -250,7 +251,14 @@ export function AttendanceEntry({
                     <button
                       type="button"
                       className="text-button"
-                      onClick={() => {
+                      onClick={async () => {
+                        if (
+                          !(await confirmDestructive(
+                            'Remove selected volunteer?',
+                            `Remove ${v.fullName} from this pending attendance list? Saved attendance is unchanged.`,
+                          ))
+                        )
+                          return;
                         setSelected((s) =>
                           s.filter((item) => item._id !== v._id),
                         );

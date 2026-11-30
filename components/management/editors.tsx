@@ -1,4 +1,5 @@
 'use client';
+import { confirmDestructive } from './notifications';
 import { useState, type FormEvent } from 'react';
 import { api, Alert, Avatar, Field, Modal } from './ui';
 import type { Volunteer, VolunteerEvent } from '@/lib/management/types';
@@ -16,10 +17,21 @@ export function VolunteerEditor({
     [error, setError] = useState('');
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const formData = Object.fromEntries(new FormData(e.currentTarget));
+    if (
+      record &&
+      record.status !== 'Inactive' &&
+      formData.status === 'Inactive' &&
+      !(await confirmDestructive(
+        'Deactivate this record?',
+        'This record will become inactive. Existing attendance history will be preserved.',
+      ))
+    )
+      return;
     setBusy(true);
     setError('');
     try {
-      const data = Object.fromEntries(new FormData(e.currentTarget));
+      const data = formData;
       await api(
         `/api/volunteers${record ? '/' + record._id : ''}`,
         record ? 'PATCH' : 'POST',
@@ -76,7 +88,15 @@ export function VolunteerEditor({
             <button
               type="button"
               className="text-button"
-              onClick={() => setImage('')}
+              onClick={async () => {
+                if (
+                  await confirmDestructive(
+                    'Remove profile photo?',
+                    'The change will be saved when you save this volunteer.',
+                  )
+                )
+                  setImage('');
+              }}
             >
               Remove photo
             </button>
@@ -173,13 +193,24 @@ export function EventEditor({
     [error, setError] = useState('');
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const formData = Object.fromEntries(new FormData(e.currentTarget));
+    if (
+      record &&
+      record.status !== 'Inactive' &&
+      formData.status === 'Inactive' &&
+      !(await confirmDestructive(
+        'Deactivate this record?',
+        'This record will become inactive. Existing attendance history will be preserved.',
+      ))
+    )
+      return;
     setBusy(true);
     setError('');
     try {
       await api(
         `/api/events${record ? '/' + record._id : ''}`,
         record ? 'PATCH' : 'POST',
-        Object.fromEntries(new FormData(e.currentTarget)),
+        formData,
       );
       onClose();
     } catch (e) {

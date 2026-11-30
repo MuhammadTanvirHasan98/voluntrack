@@ -1,4 +1,5 @@
 'use client';
+import { confirmDestructive } from './notifications';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -192,7 +193,6 @@ export function AttendanceRecords() {
     [q, setQ] = useState(''),
     [event, setEvent] = useState<VolunteerEvent | null>(null),
     [editing, setEditing] = useState<AttendanceRecord | null>(null),
-    [deleting, setDeleting] = useState<AttendanceRecord | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
@@ -209,13 +209,19 @@ export function AttendanceRecords() {
   const linkedEvent = useResource<VolunteerEvent>(
     filters.eventId && !event ? `/api/events/${filters.eventId}` : null,
   );
-  async function remove() {
-    if (!deleting) return;
+  async function remove(deleting: AttendanceRecord) {
+    if (
+      busy ||
+      !(await confirmDestructive(
+        'Remove this attendance record?',
+        `${deleting.volunteer.fullName} · ${deleting.event.name} · ${displayDate(deleting.attendanceDate)}. This removes one duty day and updates all contribution totals. The volunteer and event are preserved.`,
+      ))
+    )
+      return;
     setBusy(true);
     setError('');
     try {
       await api(`/api/attendance/${deleting._id}`, 'DELETE');
-      setDeleting(null);
       setNotice(
         'Attendance removed. All contribution totals have been recalculated.',
       );
@@ -237,7 +243,7 @@ export function AttendanceRecords() {
         }
       />
       <Alert message={notice} success />
-      <Alert message={loadError || (!deleting ? error : '')} />
+      <Alert message={loadError || error} />
       <DateFilters
         params={filters}
         setParams={(params) => setFilters({ ...params, date: '' })}
@@ -388,10 +394,8 @@ export function AttendanceRecords() {
                       <button
                         className="text-button"
                         style={{ color: '#b06c58' }}
-                        onClick={() => {
-                          setDeleting(record);
-                          setError('');
-                        }}
+                        disabled={busy}
+                        onClick={() => void remove(record)}
                       >
                         Remove
                       </button>
@@ -427,43 +431,6 @@ export function AttendanceRecords() {
       {editing && (
         <Correction record={editing} onClose={() => setEditing(null)} />
       )}{' '}
-      {deleting && (
-        <Modal
-          title="Remove this attendance record?"
-          onClose={() => {
-            if (!busy) setDeleting(null);
-          }}
-          busy={busy}
-        >
-          <Alert message={error} />
-          <p className="form-note">
-            <strong>{deleting.volunteer.fullName}</strong> ·{' '}
-            {deleting.event.name}
-            <br />
-            {displayDate(deleting.attendanceDate)}
-            <br />
-            <br />
-            This removes one duty day and updates the profile, event statistics,
-            and leaderboard. It does not delete the volunteer or event.
-          </p>
-          <div className="form-actions">
-            <button
-              className="button secondary"
-              disabled={busy}
-              onClick={() => setDeleting(null)}
-            >
-              Keep record
-            </button>
-            <button
-              className="button danger"
-              disabled={busy}
-              onClick={() => void remove()}
-            >
-              {busy ? 'Removing…' : 'Remove attendance'}
-            </button>
-          </div>
-        </Modal>
-      )}
     </>
   );
 }

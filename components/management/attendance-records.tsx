@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from './date-input';
 import { confirmDestructive } from './notifications';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -100,8 +101,7 @@ function Correction({
           />
         </Field>
         <Field label="Attendance date">
-          <input
-            type="date"
+          <DateInput
             max={today()}
             required
             value={day}
@@ -267,9 +267,7 @@ export function AttendanceRecords() {
           }}
         />
         <Field label="Exact attendance date">
-          <input
-            className="top-2"
-            type="date"
+          <DateInput
             max={today()}
             value={filters.date || ''}
             onChange={(e) =>

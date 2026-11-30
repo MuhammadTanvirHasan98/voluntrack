@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from './date-input';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
@@ -493,8 +494,7 @@ export function EventProfile() {
       <h2 className="subheading">Daily event attendance</h2>
       <div className="toolbar">
         <Field label="Select a date">
-          <input
-            type="date"
+          <DateInput
             max={today()}
             value={day}
             onChange={(e) => {

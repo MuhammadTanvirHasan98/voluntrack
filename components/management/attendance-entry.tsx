@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from './date-input';
 import { confirmDestructive, notify } from './notifications';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -132,8 +133,7 @@ export function AttendanceEntry({
         <Panel title="Prepare daily attendance">
           <div className="entry-top">
             <Field label="Attendance date *">
-              <input
-                type="date"
+              <DateInput
                 required
                 max={today()}
                 value={day}

@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from './date-input';
 import { confirmDestructive } from './notifications';
 import { useState, type FormEvent } from 'react';
 import { api, Alert, Avatar, Field, Modal } from './ui';
@@ -148,9 +149,9 @@ export function VolunteerEditor({
             />
           </Field>
           <Field label="Joining date">
-            <input
+            <DateInput
               name="joiningDate"
-              type="date"
+
               max={today()}
               defaultValue={record?.joiningDate || ''}
             />
@@ -272,16 +273,16 @@ export function EventEditor({
         </Field>
         <div className="form-columns">
           <Field label="Start date">
-            <input
+            <DateInput
               name="startDate"
-              type="date"
+
               defaultValue={record?.startDate || ''}
             />
           </Field>
           <Field label="End date">
-            <input
+            <DateInput
               name="endDate"
-              type="date"
+
               defaultValue={record?.endDate || ''}
             />
           </Field>

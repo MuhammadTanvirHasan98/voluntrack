@@ -1,4 +1,5 @@
 'use client';
+import { DateInput } from './date-input';
 
 import Link from 'next/link';
 import { notify } from './notifications';
@@ -507,8 +508,7 @@ export function DateFilters({
       )}
       {period === 'specificWeek' && (
         <Field label="A date in the week">
-          <input
-            type="date"
+          <DateInput
             value={params.weekDate || today()}
             onChange={(e) => set('weekDate', e.target.value)}
           />
@@ -517,15 +517,13 @@ export function DateFilters({
       {period === 'custom' && (
         <>
           <Field label="From">
-            <input
-              type="date"
+            <DateInput
               value={params.from || ''}
               onChange={(e) => set('from', e.target.value)}
             />
           </Field>
           <Field label="Through">
-            <input
-              type="date"
+            <DateInput
               value={params.to || ''}
               onChange={(e) => set('to', e.target.value)}
             />

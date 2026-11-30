@@ -18,18 +18,30 @@ export async function GET() {
   try {
     const db = await getMongoDb();
     await db.command({ ping: 1 }, { timeoutMS: 5_000 });
-    return Response.json({ ok: true, message: 'MongoDB ping succeeded.' }, { headers });
+    return Response.json(
+      { ok: true, message: 'MongoDB ping succeeded.' },
+      { headers },
+    );
   } catch (error) {
     if (error instanceof MongoConfigurationError) {
       return Response.json(
-        { ok: false, code: 'MONGODB_NOT_CONFIGURED', error: 'Set MONGODB_URI and MONGODB_DB in the server environment.' },
+        {
+          ok: false,
+          code: 'MONGODB_NOT_CONFIGURED',
+          error: 'Set MONGODB_URI and MONGODB_DB in the server environment.',
+        },
         { status: 500, headers },
       );
     }
 
     // Never return or log raw driver errors, URIs, hostnames, or credentials.
     return Response.json(
-      { ok: false, code: 'MONGODB_UNAVAILABLE', error: 'MongoDB ping failed. Check your server configuration and Atlas connectivity.' },
+      {
+        ok: false,
+        code: 'MONGODB_UNAVAILABLE',
+        error:
+          'MongoDB ping failed. Check your server configuration and Atlas connectivity.',
+      },
       { status: 503, headers },
     );
   }

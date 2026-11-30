@@ -8,9 +8,10 @@ const modules = new Map();
 export function loadServer(filename) {
   const path = resolve(filename);
   if (modules.has(path)) return modules.get(path).exports;
-  const module = { exports: {} }; modules.set(path, module);
+  const module = { exports: {} };
+  modules.set(path, module);
   const nativeRequire = createRequire(path);
-  const require = name => {
+  const require = (name) => {
     if (name === 'server-only') return {};
     if (name.startsWith('.')) {
       const target = resolve(dirname(path), name);
@@ -18,7 +19,16 @@ export function loadServer(filename) {
     }
     return nativeRequire(name);
   };
-  const { outputText } = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
-  new Function('require', 'module', 'exports', outputText)(require, module, module.exports);
+  const { outputText } = ts.transpileModule(readFileSync(path, 'utf8'), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  new Function('require', 'module', 'exports', outputText)(
+    require,
+    module,
+    module.exports,
+  );
   return module.exports;
 }

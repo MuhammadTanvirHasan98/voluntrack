@@ -9,20 +9,38 @@ import ts from 'typescript';
 function load(sourcePath, imports, context) {
   const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
   });
   const exports = {};
-  const require = name => {
+  const require = (name) => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected test import: ${name}`);
     return imports[name];
   };
-  vm.runInContext(`(function(require, exports) { ${outputText}\n})`, context)(require, exports);
+  vm.runInContext(`(function(require, exports) { ${outputText}\n})`, context)(
+    require,
+    exports,
+  );
   return exports;
 }
 
 function setup(environment = {}) {
-  const env = { NODE_ENV: 'development', MONGODB_URI: 'mongodb://unit-test.invalid', MONGODB_DB: 'test-db', ...environment };
-  const state = { created: 0, connected: 0, closed: 0, fail: false, malformed: false, options: undefined };
+  const env = {
+    NODE_ENV: 'development',
+    MONGODB_URI: 'mongodb://unit-test.invalid',
+    MONGODB_DB: 'test-db',
+    ...environment,
+  };
+  const state = {
+    created: 0,
+    connected: 0,
+    closed: 0,
+    fail: false,
+    malformed: false,
+    options: undefined,
+  };
   class FakeClient {
     constructor(_uri, options) {
       state.created++;
@@ -34,11 +52,20 @@ function setup(environment = {}) {
       if (state.fail) throw new Error('sensitive-driver-error');
       return this;
     }
-    async close() { state.closed++; }
-    db(name) { return { databaseName: name }; }
+    async close() {
+      state.closed++;
+    }
+    db(name) {
+      return { databaseName: name };
+    }
   }
   const context = vm.createContext({ process: { env } });
-  const reload = () => load('../lib/mongodb.ts', { 'server-only': {}, mongodb: { MongoClient: FakeClient } }, context);
+  const reload = () =>
+    load(
+      '../lib/mongodb.ts',
+      { 'server-only': {}, mongodb: { MongoClient: FakeClient } },
+      context,
+    );
   return { env, state, reload, utility: reload() };
 }
 
@@ -53,7 +80,10 @@ test('imports are lazy and missing settings fail without constructing a client',
 
 test('concurrent calls and development reloads reuse one connected client', async () => {
   const { utility, reload, state } = setup();
-  const [a, b] = await Promise.all([utility.getMongoClient(), utility.getMongoClient()]);
+  const [a, b] = await Promise.all([
+    utility.getMongoClient(),
+    utility.getMongoClient(),
+  ]);
   assert.equal(a, b);
   assert.equal(await reload().getMongoClient(), a);
   assert.equal((await utility.getMongoDb()).databaseName, 'test-db');
@@ -73,7 +103,10 @@ test('production requests also reuse the process connection pool', async () => {
 test('failed connections close the client, redact driver details, and allow retry', async () => {
   const { utility, state } = setup();
   state.fail = true;
-  const failures = await Promise.allSettled([utility.getMongoClient(), utility.getMongoClient()]);
+  const failures = await Promise.allSettled([
+    utility.getMongoClient(),
+    utility.getMongoClient(),
+  ]);
   for (const result of failures) {
     assert.equal(result.status, 'rejected');
     assert.equal(result.reason.message, 'Unable to connect to MongoDB.');
@@ -89,7 +122,9 @@ test('failed connections close the client, redact driver details, and allow retr
 test('constructor failures are sanitized and do not poison the cache', async () => {
   const { utility, state } = setup();
   state.malformed = true;
-  await assert.rejects(utility.getMongoClient(), { message: 'Unable to connect to MongoDB.' });
+  await assert.rejects(utility.getMongoClient(), {
+    message: 'Unable to connect to MongoDB.',
+  });
   state.malformed = false;
   await utility.getMongoClient();
   assert.equal(state.created, 2);
@@ -97,18 +132,34 @@ test('constructor failures are sanitized and do not poison the cache', async () 
 
 function route(environment, getMongoDb) {
   class MongoConfigurationError extends Error {}
-  const context = vm.createContext({ process: { env: { NODE_ENV: environment } }, Response });
+  const context = vm.createContext({
+    process: { env: { NODE_ENV: environment } },
+    Response,
+  });
   let connections = 0;
-  const exports = load('../app/api/dev/mongodb/route.ts', {
-    'next/server': { connection: async () => { connections++; } },
-    '@/lib/mongodb': { getMongoDb: () => getMongoDb(MongoConfigurationError), MongoConfigurationError },
-  }, context);
+  const exports = load(
+    '../app/api/dev/mongodb/route.ts',
+    {
+      'next/server': {
+        connection: async () => {
+          connections++;
+        },
+      },
+      '@/lib/mongodb': {
+        getMongoDb: () => getMongoDb(MongoConfigurationError),
+        MongoConfigurationError,
+      },
+    },
+    context,
+  );
   return { ...exports, connections: () => connections };
 }
 
 test('diagnostic route returns 404 outside development without touching MongoDB', async () => {
   for (const environment of ['production', 'test', undefined]) {
-    const handler = route(environment, () => { assert.fail('Must not touch MongoDB'); });
+    const handler = route(environment, () => {
+      assert.fail('Must not touch MongoDB');
+    });
     const response = await handler.GET();
     assert.equal(response.status, 404);
     assert.equal(handler.connections(), 0);
@@ -131,12 +182,15 @@ test('development route sends a bounded ping and returns only a safe success res
   assert.equal(handler.connections(), 1);
   assert.equal(commands, 1);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
-  assert.deepEqual(await response.json(), { ok: true, message: 'MongoDB ping succeeded.' });
+  assert.deepEqual(await response.json(), {
+    ok: true,
+    message: 'MongoDB ping succeeded.',
+  });
 });
 
 test('diagnostic route redacts configuration and connection errors', async () => {
   for (const configurationError of [true, false]) {
-    const handler = route('development', async ConfigurationError => {
+    const handler = route('development', async (ConfigurationError) => {
       if (configurationError) throw new ConfigurationError('sensitive-details');
       throw new Error('sensitive-details');
     });
@@ -148,7 +202,11 @@ test('diagnostic route redacts configuration and connection errors', async () =>
 });
 
 test('ping failures are sanitized even after the connection succeeds', async () => {
-  const handler = route('development', async () => ({ command: async () => { throw new Error('sensitive-details'); } }));
+  const handler = route('development', async () => ({
+    command: async () => {
+      throw new Error('sensitive-details');
+    },
+  }));
   const response = await handler.GET();
   assert.equal(response.status, 503);
   assert.ok(!(await response.text()).includes('sensitive-details'));

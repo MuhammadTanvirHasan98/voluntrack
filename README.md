@@ -15,18 +15,18 @@ Open http://127.0.0.1:3000 or http://localhost:3000. `npm run dev` binds to loop
 
 ## Management modules
 
-| Route | Purpose |
-| --- | --- |
-| `/` | Aggregate dashboard; top eligible volunteers this month; recent attendance |
-| `/volunteers` | All registered profiles, including zero-duty and inactive volunteers |
-| `/volunteers/[id]` | Profile, current-month summary, permanent month-wise history, event breakdown, attendance dates |
-| `/events` | Event records, status, explicit Paid/Unpaid classification and filters |
-| `/events/[id]` | Event statistics, unique participants, historical payment totals, daily lists |
-| `/attendance` | Searchable ongoing-event selection and atomic bulk attendance |
-| `/attendance/records` | Search/filter, corrections, deletion confirmation, explicit historical classification |
-| `/attendance/records/add` | Missed attendance for ongoing or completed events |
-| `/leaderboard` | Eligible monthly rankings; live current month by default |
-| `/allocation` | All active volunteers, including zero duties; paid allocation priority |
+| Route                     | Purpose                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `/`                       | Aggregate dashboard; top eligible volunteers this month; recent attendance                      |
+| `/volunteers`             | All registered profiles, including zero-duty and inactive volunteers                            |
+| `/volunteers/[id]`        | Profile, current-month summary, permanent month-wise history, event breakdown, attendance dates |
+| `/events`                 | Event records, status, explicit Paid/Unpaid classification and filters                          |
+| `/events/[id]`            | Event statistics, unique participants, historical payment totals, daily lists                   |
+| `/attendance`             | Searchable ongoing-event selection and atomic bulk attendance                                   |
+| `/attendance/records`     | Search/filter, corrections, deletion confirmation, explicit historical classification           |
+| `/attendance/records/add` | Missed attendance for ongoing or completed events                                               |
+| `/leaderboard`            | Eligible monthly rankings; live current month by default                                        |
+| `/allocation`             | All active volunteers, including zero duties; paid allocation priority                          |
 
 Register volunteers manually. MIS IDs are normalized to uppercase and unique when assigned; pending IDs are stored as `null`. Contact and bKash numbers remain strings. Photos are optional PNG/JPEG/WebP raster data capped at 300 KB; no third-party image host receives private data. Deactivate profiles or events instead of deleting them. There are no profile/event deletion endpoints.
 

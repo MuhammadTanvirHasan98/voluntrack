@@ -6,7 +6,7 @@ import type {
   VolunteerEvent,
   AttendanceCandidate,
 } from '@/lib/management/types';
-import { Alert, useDebounce, useResource } from './ui';
+import { Alert, Loading, useDebounce, useResource } from './ui';
 function Picker<T extends { _id: string }>({
   label,
   endpoint,
@@ -156,9 +156,7 @@ function Picker<T extends { _id: string }>({
           <Alert message={error} />
           <div role="listbox" id={listId} aria-label={label}>
             {loading ? (
-              <p className="note" style={{ padding: 12 }}>
-                Searching…
-              </p>
+              <Loading compact label="Finding records…" />
             ) : data?.items.length ? (
               data.items.map((item, i) => (
                 <button

@@ -13,6 +13,7 @@ export function VolunteerEditor({
   onClose: () => void;
 }) {
   const [pending, setPending] = useState(record ? !record.misId : false),
+    [misId, setMisId] = useState(record?.misId || ''),
     [image, setImage] = useState(record?.profileImage || ''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -36,7 +37,12 @@ export function VolunteerEditor({
       await api(
         `/api/volunteers${record ? '/' + record._id : ''}`,
         record ? 'PATCH' : 'POST',
-        { ...data, misPending: pending, profileImage: image },
+        {
+          ...data,
+          misId: pending ? '' : misId,
+          misPending: pending,
+          profileImage: image,
+        },
       );
       onClose();
     } catch (e) {
@@ -118,7 +124,8 @@ export function VolunteerEditor({
               required={!pending}
               disabled={pending}
               maxLength={60}
-              defaultValue={record?.misId || ''}
+              value={misId}
+              onChange={(e) => setMisId(e.target.value)}
               placeholder={pending ? 'Pending assignment' : 'e.g. MIS-001'}
             />
           </Field>
@@ -126,7 +133,10 @@ export function VolunteerEditor({
             <input
               type="checkbox"
               checked={pending}
-              onChange={(e) => setPending(e.target.checked)}
+              onChange={(e) => {
+                setPending(e.target.checked);
+                setMisId('');
+              }}
             />
             MIS ID pending
           </label>

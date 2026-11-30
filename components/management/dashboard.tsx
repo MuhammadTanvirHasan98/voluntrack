@@ -35,6 +35,7 @@ export function Dashboard() {
           Retry connection
         </button>
       )}
+      {loading && data && <Loading compact label="Updating dashboard…" />}
       {loading && !data ? (
         <Loading />
       ) : (

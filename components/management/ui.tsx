@@ -46,9 +46,23 @@ export async function api<T>(
       throw new RequestError(result.error || 'Request failed.', result.details);
     if (method !== 'GET') {
       notify.success(
-        method === 'DELETE'
-          ? 'Record removed successfully.'
-          : 'Changes saved successfully.',
+        path.startsWith('/api/volunteers')
+          ? method === 'POST'
+            ? 'A new volunteer has been registered successfully.'
+            : 'Volunteer information has been updated successfully.'
+          : path.startsWith('/api/events')
+            ? method === 'POST'
+              ? 'A new event has been created successfully.'
+              : 'Event information has been updated successfully.'
+            : path.startsWith('/api/attendance/classification')
+              ? 'Attendance payment classifications have been updated successfully.'
+              : path.startsWith('/api/attendance')
+                ? method === 'DELETE'
+                  ? 'Attendance has been removed successfully.'
+                  : method === 'POST'
+                    ? 'Attendance has been recorded successfully.'
+                    : 'Attendance has been corrected successfully.'
+                : 'The operation completed successfully.',
         { id: toastId },
       );
       window.dispatchEvent(new Event('voluntrack:changed'));
@@ -239,11 +253,33 @@ export function Alert({
     </div>
   ) : null;
 }
-export function Loading() {
+export function Loading({
+  compact = false,
+  label = 'Loading records…',
+}: {
+  compact?: boolean;
+  label?: string;
+}) {
   return (
-    <div className="empty-state" role="status">
-      <span className="spinner" />
-      Loading records…
+    <div
+      className={`data-loader${compact ? ' data-loader-compact' : ''}`}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span className="data-loader-symbol" aria-hidden="true">
+        <span className="data-loader-ring" />
+        <span className="data-loader-monogram">V</span>
+      </span>
+      <div className="data-loader-copy">
+        <strong>{label}</strong>
+        {!compact && <span>Bringing your workspace up to date</span>}
+      </div>
+      {!compact && (
+        <span className="data-loader-track" aria-hidden="true">
+          <span />
+        </span>
+      )}
     </div>
   );
 }

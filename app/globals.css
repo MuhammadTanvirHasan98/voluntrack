@@ -1337,3 +1337,125 @@ tbody tr:hover {
   margin-top: 8px;
   border-top: 1px solid var(--border);
 }
+
+.event-statistics {
+  margin-bottom: 24px;
+}
+.event-statistics .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+.event-statistics .stat-card {
+  min-width: 0;
+  padding: 20px;
+}
+.event-statistics .note {
+  margin: 12px 0 0;
+  line-height: 1.6;
+}
+.panel > .event-participant-search {
+  padding: 16px 20px;
+  margin: 0;
+}
+
+/* Shared database and navigation loading state. */
+.data-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 240px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.data-loader-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+}
+.data-loader-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #e2ebdf;
+  border-top-color: #52734d;
+  border-right-color: #93b585;
+  border-radius: 50%;
+  animation: spin 1.2s linear infinite;
+}
+.data-loader-monogram {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #eff5eb;
+  color: #52734d;
+  font-size: 24px;
+  font-weight: 700;
+}
+.data-loader-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.data-loader-copy strong {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.data-loader-copy > span {
+  color: #73816e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.data-loader-track {
+  width: min(160px, 100%);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #edf3e8;
+}
+.data-loader-track > span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: #87a97b;
+  animation: loader-progress 1.5s ease-in-out infinite alternate;
+}
+.data-loader-compact {
+  flex-direction: row;
+  justify-content: flex-start;
+  min-height: 72px;
+  gap: 12px;
+  padding: 16px;
+  text-align: left;
+}
+.data-loader-compact .data-loader-symbol {
+  width: 34px;
+  height: 34px;
+}
+.data-loader-compact .data-loader-monogram {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  border-radius: 8px;
+}
+.data-loader-compact .data-loader-copy strong {
+  font-size: 12px;
+}
+@keyframes loader-progress {
+  from {
+    transform: translateX(-20%);
+  }
+  to {
+    transform: translateX(170%);
+  }
+}

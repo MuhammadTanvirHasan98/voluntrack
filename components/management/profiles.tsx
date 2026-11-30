@@ -406,43 +406,46 @@ export function EventProfile() {
           <p className="description-text">{event.description}</p>
         )}
       </Panel>
-      <DateFilters params={filters} setParams={setFilters} />
-      <div className="toolbar">
-        <input
-          className="search"
-          aria-label="Search event participants"
-          placeholder="Search volunteer name or MIS ID…"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setFilters((f) => ({ ...f, page: '1' }));
-          }}
-        />
-      </div>
-      {stats.loading ? (
-        <Loading />
-      ) : (
-        stats.data && (
-          <Stats
-            items={[
-              ['Unique volunteers', stats.data.uniqueVolunteers],
-              ['Paid duty days', stats.data.paidDutyDays],
-              ['Unpaid duty days', stats.data.unpaidDutyDays],
-              ['Unclassified duty days', stats.data.unclassifiedDutyDays],
-              ['Volunteer duty days', stats.data.totalDutyDays],
-              ['Attendance dates', stats.data.attendanceDates],
-              ["Today's volunteers", stats.data.todayVolunteers],
-              ['Current month duty days', stats.data.monthDutyDays],
-            ]}
-          />
-        )
-      )}
-      <p className="note">
-        Unique volunteers count each person once. Volunteer duty days count
-        every attended day. For example: 25 volunteers × 5 days = 125 duty days.
-        Summary counts follow the filters above.
-      </p>
+      <section
+        className="event-statistics"
+        aria-label="Event participation summary"
+      >
+        <DateFilters params={filters} setParams={setFilters} />
+        {stats.loading ? (
+          <Loading />
+        ) : (
+          stats.data && (
+            <Stats
+              items={[
+                ['Total Volunteers', stats.data.uniqueVolunteers],
+                ["Today's Volunteers", stats.data.todayVolunteers],
+                ['Current Month Duty Days', stats.data.monthDutyDays],
+                ['Total Duty Days', stats.data.totalDutyDays],
+                ['Active Duty Dates', stats.data.attendanceDates],
+              ]}
+            />
+          )
+        )}
+        <p className="note">
+          Unique volunteers count each person once. Volunteer duty days count
+          every attended day. For example: 25 volunteers × 5 days = 125 duty
+          days. Summary counts follow the filters above.
+        </p>
+      </section>
       <Panel title="Participating volunteers">
+        <div className="toolbar event-participant-search">
+          <input
+            className="search"
+            aria-label="Search event participants"
+            placeholder="Search volunteer name or MIS ID…"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setFilters((f) => ({ ...f, page: '1' }));
+            }}
+          />
+        </div>
+
         {participants.loading ? (
           <Loading />
         ) : participants.data?.items.length ? (

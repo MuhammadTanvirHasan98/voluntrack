@@ -3,12 +3,15 @@ import { ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { getMongoClient } from '../mongodb';
 import { database, id } from './database';
 import { AppError, attendanceDate, object, paymentType, text } from './domain';
+import type { EventLocationConfig } from './types';
 
 interface AttendanceDocument {
   _id?: ObjectId;
   volunteerId: ObjectId;
   eventId: ObjectId;
   attendanceDate: string;
+  locationId?: string;
+  locationName?: string;
   createdAt: Date;
   updatedAt: Date;
   paymentType?: 'paid' | 'unpaid' | null;
@@ -56,6 +59,7 @@ async function conflicts(
             volunteerId: 1,
             eventId: 1,
             attendanceDate: 1,
+            locationName: 1,
             fullName: { $arrayElemAt: ['$person.fullName', 0] },
             misId: { $arrayElemAt: ['$person.misId', 0] },
             eventName: { $arrayElemAt: ['$event.name', 0] },
@@ -73,12 +77,12 @@ async function lockAndValidate(
   volunteers: ObjectId[],
   day: unknown,
   historical: boolean,
-  existing?: Document,
+  existing?: AttendanceDocument,
 ) {
   // Write locks serialize status/date edits with attendance, preventing a
   // transaction from validating stale volunteer or event state.
   const event = await db
-    .collection('events')
+    .collection<EventLocationConfig & Document>('events')
     .findOneAndUpdate(
       { _id: eventId },
       { $set: { _attendanceLock: new ObjectId() } },
@@ -133,6 +137,43 @@ async function lockAndValidate(
     );
   return { day: selectedDate, event };
 }
+
+function resolveLocation(
+  event: EventLocationConfig,
+  locationId: unknown,
+  day: string,
+  prior?: AttendanceDocument,
+  sameVolunteer = false,
+) {
+  const selected = locationId === undefined ? prior?.locationId : locationId;
+  if (selected == null) {
+    if (
+      prior?.locationId ||
+      (event.multipleLocations &&
+        !(prior && sameVolunteer && day === prior.attendanceDate))
+    )
+      throw new AppError(400, 'Select a location for this event.');
+    return;
+  }
+  const location = event.locations?.find((l) => l.id === selected);
+  if (!location)
+    throw new AppError(400, 'Select a location belonging to this event.');
+  const retaining = prior?.locationId === location.id;
+  const historicalCorrection = retaining && sameVolunteer;
+  if (
+    (!event.multipleLocations && !historicalCorrection) ||
+    (location.retiredOn && (!historicalCorrection || day > location.retiredOn))
+  )
+    throw new AppError(
+      400,
+      'This location is unavailable for this attendance.',
+    );
+  return {
+    locationId: location.id,
+    locationName: (retaining && prior.locationName) || location.name,
+  };
+}
+
 export async function submitAttendance(input: unknown) {
   const b = object(input),
     eventId = id(b.eventId);
@@ -159,6 +200,7 @@ export async function submitAttendance(input: unknown) {
             b.attendanceDate,
             b.historical === true,
           );
+          const location = resolveLocation(event, b.locationId, day);
           if (!['paid', 'unpaid'].includes(event.paymentType))
             throw new AppError(
               409,
@@ -193,6 +235,7 @@ export async function submitAttendance(input: unknown) {
             ids.map((volunteerId) => ({
               volunteerId,
               eventId,
+              ...location,
               paymentType: snapshot,
               attendanceDate: day,
               createdAt: now,
@@ -200,7 +243,12 @@ export async function submitAttendance(input: unknown) {
             })),
             { session, ordered: true },
           );
-          return { saved: ids.length, eventId, attendanceDate: day };
+          return {
+            saved: ids.length,
+            eventId,
+            attendanceDate: day,
+            ...(location && { locationId: location.locationId }),
+          };
         },
         {
           readConcern: { level: 'snapshot' },
@@ -242,25 +290,33 @@ export async function correctAttendance(recordId: string, input: unknown) {
               : id(b.volunteerId);
           const eventId =
             b.eventId === undefined ? existing.eventId : id(b.eventId);
-          day = (
-            await lockAndValidate(
-              db,
-              session,
-              eventId,
-              [volunteerId!],
-              b.attendanceDate ?? existing.attendanceDate,
-              true,
-              existing,
-            )
-          ).day;
+          const validated = await lockAndValidate(
+            db,
+            session,
+            eventId,
+            [volunteerId],
+            b.attendanceDate ?? existing.attendanceDate,
+            true,
+            existing,
+          );
+          day = validated.day;
+          const sameEvent = existing.eventId.equals(eventId);
+          const location = resolveLocation(
+            validated.event,
+            b.locationId,
+            day,
+            sameEvent ? existing : undefined,
+            existing.volunteerId.equals(volunteerId),
+          );
           const changes: Document = {
             volunteerId,
             eventId,
+            ...location,
             attendanceDate: day,
             updatedAt: new Date(),
           };
           let history: Document | undefined;
-          if (!existing.eventId.equals(eventId) && b.paymentType === undefined)
+          if (!sameEvent && b.paymentType === undefined)
             throw new AppError(
               400,
               'When changing the event, explicitly confirm the payment classification for this duty.',
@@ -297,6 +353,10 @@ export async function correctAttendance(recordId: string, input: unknown) {
               { _id: key },
               {
                 $set: changes,
+                ...(!location &&
+                  existing.locationId && {
+                    $unset: { locationId: '', locationName: '' },
+                  }),
                 ...(history ? { $push: { paymentHistory: history } } : {}),
               },
               { session, returnDocument: 'after' },

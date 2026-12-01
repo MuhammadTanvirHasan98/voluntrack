@@ -357,6 +357,162 @@ input[type='file'] {
   padding: 20px 22px;
   border-bottom: 1px solid #edf1ed;
 }
+.location-attendance-header,
+.location-attendance-controls {
+  flex-wrap: wrap;
+}
+.location-attendance-controls {
+  display: flex;
+  align-items: end;
+  gap: 12px 16px;
+  min-width: 0;
+}
+.location-attendance-controls .field {
+  width: 9rem;
+  max-width: 100%;
+}
+.location-attendance-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.location-attendance-totals > div {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #f9fbf9;
+}
+.location-attendance-totals dt {
+  font-size: 10px;
+  color: #526d60;
+}
+.location-attendance-totals dd {
+  color: var(--green);
+  font-weight: 650;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.location-attendance-body {
+  display: grid;
+  gap: 8px;
+  padding: clamp(12px, 2vw, 20px);
+}
+.location-attendance-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.location-attendance-card > summary {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto 0.65rem;
+  align-items: center;
+  gap: clamp(6px, 2vw, 12px);
+  padding: 9px clamp(8px, 2vw, 14px);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 160ms ease;
+}
+.location-attendance-card > summary::-webkit-details-marker {
+  display: none;
+}
+.location-attendance-card > summary:hover,
+.location-attendance-card[open] > summary {
+  background: #f4f8f5;
+}
+.location-attendance-card > summary:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.location-attendance-pin {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 6px;
+  color: var(--green);
+  background: #e7f3ed;
+}
+.location-attendance-pin::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  margin-top: -3px;
+  border: 2px solid currentColor;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+}
+.location-attendance-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.location-attendance-count {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #e7f3ed;
+  color: #3e7255;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.location-attendance-chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid #526d60;
+  border-bottom: 1.5px solid #526d60;
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+.location-attendance-card[open] .location-attendance-chevron {
+  transform: rotate(225deg);
+}
+.location-attendance-card table {
+  min-width: 34rem;
+  table-layout: fixed;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.location-attendance-card :is(th, td) {
+  padding: 8px clamp(6px, 2vw, 14px);
+}
+.location-attendance-card th:first-child {
+  width: 27%;
+}
+.location-attendance-card th:nth-child(2) {
+  width: 14%;
+}
+.location-attendance-card :is(th, td):last-child {
+  text-align: center;
+}
+.location-attendance-body .empty-state {
+  padding: 12px;
+}
+@supports selector(details::details-content) and
+  (interpolate-size: allow-keywords) {
+  .location-attendance-card {
+    interpolate-size: allow-keywords;
+  }
+  .location-attendance-card::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 200ms ease,
+      content-visibility 200ms allow-discrete;
+  }
+  .location-attendance-card[open]::details-content {
+    block-size: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .location-attendance-card::details-content {
+    transition: none;
+  }
+}
 .table-wrap {
   overflow: auto;
 }

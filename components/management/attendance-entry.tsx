@@ -17,13 +17,14 @@ import {
   Table,
   PaymentBadge,
 } from './ui';
-import { EventPicker, VolunteerPicker } from './pickers';
+import { EventPicker, LocationPicker, VolunteerPicker } from './pickers';
 export type Conflict = {
   volunteerId: string;
   fullName: string;
   eventId: string;
   eventName: string;
   attendanceDate: string;
+  locationName?: string;
 };
 export function ConflictMessage({ error }: { error: RequestError | null }) {
   const details = error?.details as
@@ -45,6 +46,7 @@ export function ConflictMessage({ error }: { error: RequestError | null }) {
                 <Link className="record-link" href={`/events/${c.eventId}`}>
                   {c.eventName}
                 </Link>
+                {c.locationName && ` · ${c.locationName}`}
               </li>
             ))}
           </ul>
@@ -70,6 +72,7 @@ export function AttendanceEntry({
 }) {
   const [day, setDay] = useState(today),
     [event, setEvent] = useState<VolunteerEvent | null>(null),
+    [locationId, setLocationId] = useState(''),
     [selected, setSelected] = useState<Volunteer[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<RequestError | null>(null),
@@ -79,8 +82,14 @@ export function AttendanceEntry({
   const conflicts =
     (error?.details as { conflicts?: Conflict[] })?.conflicts || [];
   async function submit() {
-    if (!event || !selected.length) {
-      notify.warning('Select an event and at least one volunteer.');
+    if (
+      !event ||
+      !selected.length ||
+      (event.multipleLocations && !locationId)
+    ) {
+      notify.warning(
+        'Select an event, any required location, and at least one volunteer.',
+      );
       return;
     }
     setBusy(true);
@@ -93,6 +102,7 @@ export function AttendanceEntry({
         volunteerIds: selected.map((v) => v._id),
         historical,
         expectedPaymentType: event.paymentType,
+        ...(event.multipleLocations && { locationId }),
         ...(historicalPayment
           ? {
               paymentType: historicalPayment,
@@ -153,16 +163,35 @@ export function AttendanceEntry({
                 selected={event}
                 onSelect={(e) => {
                   setEvent(e);
+                  setLocationId('');
                   setError(null);
                   setNotice('');
                   setHistoricalPayment('');
                   setConfirmPayment(false);
                 }}
-                onClear={() => setEvent(null)}
+                onClear={() => {
+                  setEvent(null);
+                  setLocationId('');
+                }}
               />
               {event && <PaymentBadge value={event.paymentType} />}
             </div>
           </div>
+          {event?.multipleLocations && (
+            <div className="entry-search field">
+              <span>Location *</span>
+              <LocationPicker
+                key={event._id}
+                locations={event.locations ?? []}
+                selected={locationId}
+                onSelect={(id) => {
+                  setLocationId(id);
+                  setError(null);
+                  setNotice('');
+                }}
+              />
+            </div>
+          )}
           {event && !['paid', 'unpaid'].includes(event.paymentType || '') && (
             <div className="message warning">
               This event is unclassified.{' '}
@@ -290,6 +319,7 @@ export function AttendanceEntry({
               disabled={
                 busy ||
                 !event ||
+                (event.multipleLocations && !locationId) ||
                 !['paid', 'unpaid'].includes(event.paymentType || '') ||
                 !day ||
                 !selected.length ||

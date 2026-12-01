@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Document } from 'mongodb';
+import { ObjectId, type Document } from 'mongodb';
 import { database, id } from './database';
 import {
   AppError,
@@ -7,10 +7,72 @@ import {
   object,
   pagination,
   text,
+  today,
   volunteerInput,
   paymentType,
 } from './domain';
 import { getMongoClient } from '../mongodb';
+import type { EventLocationConfig } from './types';
+
+export function eventLocations(
+  input: Record<string, unknown>,
+  before: EventLocationConfig = {},
+) {
+  const mode = input.multipleLocations ?? before.multipleLocations;
+  if (
+    input.multipleLocations !== undefined &&
+    typeof input.multipleLocations !== 'boolean'
+  )
+    throw new AppError(400, 'Multiple Locations must be on or off.');
+  if (mode !== true) {
+    if (input.locations !== undefined)
+      throw new AppError(400, 'Enable Multiple Locations to edit locations.');
+    return mode === undefined ? {} : { multipleLocations: false };
+  }
+
+  // Omitted IDs stay in the document. Retirement is explicit and permanent.
+  const locations = new Map((before.locations ?? []).map((l) => [l.id, l]));
+  if (input.locations !== undefined) {
+    if (!Array.isArray(input.locations))
+      throw new AppError(400, 'Locations must be a list.');
+    const edited = new Set<string>();
+    const retiredOn = today();
+    for (const value of input.locations) {
+      const row = object(value);
+      const prior =
+        typeof row.id === 'string' ? locations.get(row.id) : undefined;
+      if (row.id !== undefined && (!prior || edited.has(prior.id)))
+        throw new AppError(
+          400,
+          'An unknown or duplicate location ID was supplied.',
+        );
+      if (row.retire !== undefined && (row.retire !== true || !prior))
+        throw new AppError(400, 'Only a saved location can be retired.');
+      const name = text(row.name, 'Location name', true, 250);
+      if (prior) edited.add(prior.id);
+      if (prior?.retiredOn) {
+        if (name !== prior.name)
+          throw new AppError(409, 'A retired location cannot be renamed.');
+        continue;
+      }
+      const locationId = prior?.id ?? new ObjectId().toHexString();
+      locations.set(locationId, {
+        id: locationId,
+        name,
+        ...(row.retire ? { retiredOn } : {}),
+      });
+    }
+  }
+  const all = [...locations.values()];
+  if (all.filter((l) => !l.retiredOn).length < 2)
+    throw new AppError(
+      400,
+      'Multiple Locations requires at least two active locations.',
+    );
+  if (new Set(all.map((l) => l.name.toLowerCase())).size !== all.length)
+    throw new AppError(400, 'Location names must be unique.');
+  return { multipleLocations: true, locations: all };
+}
 
 export const safeProjection = { _attendanceLock: 0 };
 export function searchFilter(query: string | null, fields: string[]): Document {
@@ -33,7 +95,7 @@ export async function listRecords(
     params.get('q'),
     kind === 'volunteers'
       ? ['fullName', 'misId', 'contactNumber']
-      : ['name', 'location'],
+      : ['name', 'location', 'locations.name'],
   );
   if (params.get('status')) {
     const statuses =
@@ -133,7 +195,8 @@ export async function updateVolunteer(recordId: string, input: unknown) {
   }
 }
 export async function createEvent(input: unknown) {
-  const fields = eventInput(input),
+  const b = object(input),
+    fields = { ...eventInput(b), ...eventLocations(b) },
     db = await database(),
     now = new Date();
   const doc = { ...fields, createdAt: now, updatedAt: now };
@@ -149,10 +212,13 @@ export async function updateEvent(recordId: string, input: unknown) {
     session.withTransaction(
       async () => {
         const before = await db
-          .collection('events')
+          .collection<EventLocationConfig & Document>('events')
           .findOne({ _id: key }, { session });
         if (!before) throw new AppError(404, 'Event not found.');
-        const fields = eventInput({ ...before, ...b });
+        const fields = {
+          ...eventInput({ ...before, ...b }),
+          ...eventLocations(b, before),
+        };
         const result = await db
           .collection('events')
           .findOneAndUpdate(

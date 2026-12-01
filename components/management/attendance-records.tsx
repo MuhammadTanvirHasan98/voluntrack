@@ -32,7 +32,7 @@ import {
   useDebounce,
   useResource,
 } from './ui';
-import { EventPicker, VolunteerPicker } from './pickers';
+import { EventPicker, LocationPicker, VolunteerPicker } from './pickers';
 import { ConflictMessage } from './attendance-entry';
 function Correction({
   record,
@@ -42,6 +42,7 @@ function Correction({
   onClose: () => void;
 }) {
   const [event, setEvent] = useState<VolunteerEvent | null>(record.event),
+    [locationId, setLocationId] = useState(record.locationId || ''),
     [volunteer, setVolunteer] = useState<Volunteer | null>(record.volunteer),
     [day, setDay] = useState(record.attendanceDate),
     [busy, setBusy] = useState(false),
@@ -52,6 +53,15 @@ function Correction({
   const paymentChanged =
     payment !== (record.paymentType || '') ||
     (!!event && event._id !== record.eventId);
+  const sameEvent = event?._id === record.eventId;
+  const sameVolunteer = volunteer?._id === record.volunteerId;
+  const canKeepUnassigned =
+    sameEvent &&
+    sameVolunteer &&
+    day === record.attendanceDate &&
+    !record.locationId;
+  const needsLocation =
+    event?.multipleLocations && !locationId && !canKeepUnassigned;
   async function save() {
     if (!event || !volunteer) return;
     setBusy(true);
@@ -61,6 +71,7 @@ function Correction({
         volunteerId: volunteer._id,
         eventId: event._id,
         attendanceDate: day,
+        ...(event.multipleLocations && { locationId: locationId || null }),
         ...(paymentChanged
           ? {
               paymentType: payment,
@@ -96,10 +107,31 @@ function Correction({
           <EventPicker
             historical
             selected={event}
-            onSelect={setEvent}
-            onClear={() => setEvent(null)}
+            onSelect={(selected) => {
+              setEvent(selected);
+              setLocationId(
+                selected._id === record.eventId ? record.locationId || '' : '',
+              );
+            }}
+            onClear={() => {
+              setEvent(null);
+              setLocationId('');
+            }}
           />
         </Field>
+        {event?.multipleLocations ? (
+          <div className="field">
+            <span>{canKeepUnassigned ? 'Location' : 'Location *'}</span>
+            <LocationPicker
+              key={event._id}
+              locations={event.locations ?? []}
+              selected={locationId}
+              onSelect={setLocationId}
+            />
+          </div>
+        ) : sameEvent && record.locationName ? (
+          <p className="note">Recorded location: {record.locationName}</p>
+        ) : null}
         <Field label="Attendance date">
           <DateInput
             max={today()}
@@ -170,6 +202,7 @@ function Correction({
               !event ||
               !volunteer ||
               !day ||
+              needsLocation ||
               (paymentChanged && (!payment || !confirmed || !note.trim()))
             }
             onClick={() => void save()}
@@ -376,6 +409,9 @@ export function AttendanceRecords() {
                     >
                       {record.event.name}
                     </Link>
+                    {record.locationName && (
+                      <div className="muted">{record.locationName}</div>
+                    )}
                   </td>
                   <td>{record.volunteer.contactNumber}</td>
                   <td>

@@ -11,7 +11,16 @@ export interface Volunteer {
   createdAt: string;
   updatedAt: string;
 }
-export interface VolunteerEvent {
+export interface EventLocation {
+  id: string;
+  name: string;
+  retiredOn?: string;
+}
+export interface EventLocationConfig {
+  multipleLocations?: boolean;
+  locations?: EventLocation[];
+}
+export interface VolunteerEvent extends EventLocationConfig {
   _id: string;
   name: string;
   description: string;
@@ -28,6 +37,8 @@ export interface AttendanceRecord {
   volunteerId: string;
   eventId: string;
   attendanceDate: string;
+  locationId?: string;
+  locationName?: string;
   createdAt: string;
   updatedAt: string;
   paymentType?: 'paid' | 'unpaid' | null;
@@ -101,6 +112,24 @@ export interface EventStats {
   attendanceDates: number;
   todayVolunteers: number;
   monthDutyDays: number;
+}
+export interface LocationAttendance {
+  visible: boolean;
+  total: number;
+  groups: {
+    locationId: string | null;
+    name: string;
+    retired: boolean;
+    volunteers: {
+      _id: string;
+      fullName: string;
+      misId?: string | null;
+      locationName?: string;
+      contactNumber?: string;
+      bkashNumber?: string;
+      locationDutyDays: number | null;
+    }[];
+  }[];
 }
 export interface Participant {
   paidDutyDays: number;

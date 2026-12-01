@@ -7,6 +7,7 @@ import { today } from '@/lib/management/domain';
 import type {
   AttendanceRecord,
   EventStats,
+  LocationAttendance,
   PageResult,
   Participant,
   Volunteer,
@@ -326,6 +327,7 @@ export function EventProfile() {
     }),
     [q, setQ] = useState(''),
     [day, setDay] = useState(today),
+    [locationDay, setLocationDay] = useState(today),
     [dailyPage, setDailyPage] = useState(1);
   const search = useDebounce(q);
   const params = { ...filters, q: search };
@@ -343,6 +345,18 @@ export function EventProfile() {
   const daily = useResource<PageResult<AttendanceRecord>>(
     `/api/attendance?${queryString({ eventId: id, date: day, page: String(dailyPage) })}`,
   );
+  const locationAttendance = useResource<LocationAttendance>(
+    event?.multipleLocations || event?.locations?.length
+      ? `/api/events/${id}/location-attendance?${queryString({ date: locationDay })}`
+      : null,
+  );
+  const dayRoster =
+    locationAttendance.loading || locationAttendance.error
+      ? null
+      : locationAttendance.data;
+  const participatingLocations = dayRoster?.groups.filter(
+    (group) => group.locationId && group.volunteers.length > 0,
+  ).length;
   if (loading && !event) return <Loading />;
   if (!event)
     return (
@@ -370,7 +384,11 @@ export function EventProfile() {
       <section className="profile-hero">
         <div>
           <h1>{event.name}</h1>
-          <p className="muted">{event.location || 'No location specified'}</p>
+          <p className="muted">
+            {event.multipleLocations
+              ? `${event.locations?.filter((location) => !location.retiredOn).length ?? 0} active locations`
+              : event.location || 'No location specified'}
+          </p>
           <div style={{ marginTop: 10 }}>
             <Badge status={event.status} />{' '}
             <PaymentBadge value={event.paymentType} />
@@ -494,6 +512,111 @@ export function EventProfile() {
           <Empty>No participants match this period or search.</Empty>
         )}
       </Panel>
+      {(event.multipleLocations ||
+        (!!event.locations?.length && locationAttendance.data?.visible)) && (
+        <section
+          className="panel location-attendance"
+          aria-labelledby="location-attendance-heading"
+        >
+          <div className="panel-heading location-attendance-header">
+            <h2 id="location-attendance-heading">Location-wise Attendance</h2>
+            <div className="location-attendance-controls">
+              <Field label="Attendance date">
+                <DateInput
+                  max={today()}
+                  value={locationDay}
+                  onChange={(e) => setLocationDay(e.target.value || today())}
+                />
+              </Field>
+              <dl className="location-attendance-totals" aria-live="polite">
+                <div>
+                  <dt>Participating locations</dt>
+                  <dd>{participatingLocations ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt>Attending volunteers</dt>
+                  <dd>{dayRoster?.total ?? '—'}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <div className="location-attendance-body">
+            <Alert message={locationAttendance.error} />
+            {locationAttendance.loading ? (
+              <Loading compact />
+            ) : dayRoster?.groups.length ? (
+              dayRoster.groups.map((group) => (
+                <details
+                  className="location-attendance-card"
+                  key={group.locationId ?? 'unassigned'}
+                >
+                  <summary>
+                    <span
+                      className="location-attendance-pin"
+                      aria-hidden="true"
+                    />
+                    <span className="location-attendance-name">
+                      <strong>{group.name}</strong>
+                      {group.retired && <Badge status="Retired" />}
+                    </span>
+                    <span className="location-attendance-count">
+                      {group.volunteers.length}{' '}
+                      {group.volunteers.length === 1
+                        ? 'volunteer'
+                        : 'volunteers'}
+                    </span>
+                    <span
+                      className="location-attendance-chevron"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  {group.volunteers.length ? (
+                    <Table
+                      headers={[
+                        'Volunteer Name',
+                        'MIS ID',
+                        'Contact Number',
+                        'bKash Number',
+                        'Total Duty Days',
+                      ]}
+                    >
+                      {group.volunteers.map((volunteer) => (
+                        <tr key={volunteer._id}>
+                          <td>
+                            <Link
+                              className="record-link"
+                              href={`/volunteers/${volunteer._id}`}
+                            >
+                              {volunteer.fullName}
+                            </Link>
+                            {volunteer.locationName &&
+                              volunteer.locationName !== group.name && (
+                                <small className="muted block">
+                                  Recorded as {volunteer.locationName}
+                                </small>
+                              )}
+                          </td>
+                          <td>{volunteer.misId || '—'}</td>
+                          <td>{volunteer.contactNumber || '—'}</td>
+                          <td>{volunteer.bkashNumber || '—'}</td>
+                          <td>{volunteer.locationDutyDays ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </Table>
+                  ) : (
+                    <Empty>
+                      No volunteers were recorded at this location for the
+                      selected date.
+                    </Empty>
+                  )}
+                </details>
+              ))
+            ) : !locationAttendance.error ? (
+              <Empty>No attendance was recorded for the selected date.</Empty>
+            ) : null}
+          </div>
+        </section>
+      )}
       <h2 className="subheading">Daily event attendance</h2>
       <div className="toolbar">
         <Field label="Select a date">
@@ -529,6 +652,9 @@ export function EventProfile() {
                 <tr key={r._id}>
                   <td>
                     <Person person={r.volunteer} />
+                    {r.locationName && (
+                      <small className="muted">{r.locationName}</small>
+                    )}
                   </td>
                   <td>{r.volunteer.misId || 'Pending'}</td>
                   <td>{r.volunteer.contactNumber}</td>

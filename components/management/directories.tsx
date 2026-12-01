@@ -222,7 +222,11 @@ export function Events() {
                   <td>
                     <PaymentBadge value={e.paymentType} />
                   </td>
-                  <td>{e.location || '—'}</td>
+                  <td>
+                    {e.multipleLocations
+                      ? 'Multiple locations'
+                      : e.location || '—'}
+                  </td>
                   <td>{displayDate(e.startDate)}</td>
                   <td>{displayDate(e.endDate)}</td>
                   <td>

@@ -19,6 +19,7 @@ import {
   volunteerStats,
   eventStats,
   eventVolunteers,
+  eventLocationAttendance,
   leaderboard,
   dashboard,
   volunteerMonths,
@@ -69,6 +70,13 @@ async function dispatch(request: Request) {
       sub === 'volunteers'
     )
       return eventVolunteers(recordId, url.searchParams);
+    if (
+      kind === 'events' &&
+      recordId &&
+      sub === 'location-attendance' &&
+      method === 'GET'
+    )
+      return eventLocationAttendance(recordId, url.searchParams);
     if (!recordId && method === 'GET')
       return listRecords(kind, url.searchParams);
     if (!recordId && method === 'POST')

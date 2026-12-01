@@ -1,7 +1,7 @@
 'use client';
 import { DateInput } from './date-input';
 import { confirmDestructive } from './notifications';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { api, Alert, Avatar, Field, Modal } from './ui';
 import type { Volunteer, VolunteerEvent } from '@/lib/management/types';
 import { today } from '@/lib/management/domain';
@@ -200,11 +200,30 @@ export function EventEditor({
   record?: VolunteerEvent;
   onClose: () => void;
 }) {
+  const nextLocationKey = useRef(0);
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [multiple, setMultiple] = useState(record?.multipleLocations === true),
+    [locations, setLocations] = useState(() =>
+      (record?.locations ?? []).map((location) => ({
+        ...location,
+        key: location.id,
+        retire: false,
+      })),
+    );
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = Object.fromEntries(new FormData(e.currentTarget));
+    const active = locations.filter((l) => !l.retire && !l.retiredOn);
+    const names = locations.map((l) => l.name.trim().toLowerCase());
+    if (multiple && (active.length < 2 || names.includes(''))) {
+      setError('Enter at least two non-empty active locations.');
+      return;
+    }
+    if (multiple && new Set(names).size !== names.length) {
+      setError('Location names must be unique.');
+      return;
+    }
     if (
       record &&
       record.status !== 'Inactive' &&
@@ -221,7 +240,19 @@ export function EventEditor({
       await api(
         `/api/events${record ? '/' + record._id : ''}`,
         record ? 'PATCH' : 'POST',
-        formData,
+        {
+          ...formData,
+          multipleLocations: multiple,
+          ...(multiple && {
+            locations: locations
+              .filter((l) => !l.retiredOn)
+              .map(({ id, name, retire }) => ({
+                id: id || undefined,
+                name,
+                ...(retire && { retire: true }),
+              })),
+          }),
+        },
       );
       onClose();
     } catch (e) {
@@ -274,13 +305,93 @@ export function EventEditor({
             defaultValue={record?.description}
           />
         </Field>
-        <Field label="Location">
+        <label className="checkbox-label">
           <input
-            name="location"
-            maxLength={250}
-            defaultValue={record?.location}
+            type="checkbox"
+            role="switch"
+            checked={multiple}
+            onChange={(e) => setMultiple(e.target.checked)}
           />
-        </Field>
+          Multiple Locations
+        </label>
+        <div hidden={multiple}>
+          <Field label="Location">
+            <input
+              name={multiple ? undefined : 'location'}
+              maxLength={250}
+              defaultValue={record?.location}
+            />
+          </Field>
+        </div>
+        {multiple && (
+          <div className="form">
+            <p className="form-note">
+              Keep at least two active locations. Retired locations remain in
+              attendance history.
+            </p>
+            {locations.map((location, index) => (
+              <div className="toolbar" key={location.key}>
+                <Field label={`Location ${index + 1}`}>
+                  <input
+                    value={location.name}
+                    maxLength={250}
+                    required
+                    disabled={!!location.retiredOn || location.retire}
+                    onChange={(e) =>
+                      setLocations((rows) =>
+                        rows.map((row) =>
+                          row.key === location.key
+                            ? { ...row, name: e.target.value }
+                            : row,
+                        ),
+                      )
+                    }
+                  />
+                </Field>
+                {location.retiredOn ? (
+                  <span className="muted">Retired</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() =>
+                      setLocations((rows) =>
+                        location.id
+                          ? rows.map((row) =>
+                              row.key === location.key
+                                ? { ...row, retire: !row.retire }
+                                : row,
+                            )
+                          : rows.filter((row) => row.key !== location.key),
+                      )
+                    }
+                  >
+                    {location.retire
+                      ? 'Undo retirement'
+                      : location.id
+                        ? 'Retire'
+                        : 'Remove'}
+                  </button>
+                )}
+              </div>
+            ))}
+            <div>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => {
+                  const key = `new-${nextLocationKey.current++}`;
+                  setLocations((rows) => [
+                    ...rows,
+                    { key, id: '', name: '', retire: false },
+                  ]);
+                }}
+              >
+                Add Location
+              </button>
+            </div>
+          </div>
+        )}
         <div className="form-columns">
           <Field label="Start date">
             <DateInput

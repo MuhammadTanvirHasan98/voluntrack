@@ -454,6 +454,195 @@ test(
           );
         },
       );
+      await t.test(
+        'location teams preserve daily uniqueness and event history',
+        async () => {
+          const reports = loadServer('lib/management/reports.ts');
+          const eventInput = { name: 'Location Test', paymentType: 'paid' };
+          const makeVolunteer = (fullName) =>
+            records.createVolunteer({
+              fullName,
+              misPending: true,
+              contactNumber: '01700000000',
+            });
+          const northVolunteer = await makeVolunteer('North Test Volunteer');
+          const southVolunteer = await makeVolunteer('South Test Volunteer');
+          const singleVolunteer = await makeVolunteer('Single Test Volunteer');
+          const locationEvent = await records.createEvent({
+            ...eventInput,
+            location: 'Original venue',
+          });
+          const eventId = locationEvent._id.toHexString();
+          const submit = (volunteer, options = {}) =>
+            attendance.submitAttendance({
+              eventId,
+              attendanceDate: now,
+              volunteerIds: [volunteer._id.toHexString()],
+              ...options,
+            });
+          const roster = (date = now) =>
+            reports.eventLocationAttendance(
+              eventId,
+              new URLSearchParams({ date }),
+            );
+
+          await submit(northVolunteer, { attendanceDate: yesterday });
+          assert.equal((await roster(yesterday)).visible, false);
+          await assert.rejects(
+            records.updateEvent(eventId, {
+              multipleLocations: true,
+              locations: [{ name: 'North' }],
+            }),
+            /at least two active/,
+          );
+          await assert.rejects(
+            records.updateEvent(eventId, {
+              multipleLocations: true,
+              locations: [{ name: 'North' }, { name: ' north ' }],
+            }),
+            /names must be unique/,
+          );
+          const { locations } = await records.updateEvent(eventId, {
+            multipleLocations: true,
+            locations: [{ name: 'North' }, { name: 'South' }, { name: 'East' }],
+          });
+          const [north, south] = locations;
+          await assert.rejects(submit(northVolunteer), /Select a location/);
+          await assert.rejects(
+            submit(northVolunteer, { locationId: other._id.toHexString() }),
+            /belonging to this event/,
+          );
+          await submit(northVolunteer, { locationId: north.id });
+          await submit(southVolunteer, { locationId: south.id });
+          await assert.rejects(
+            submit(northVolunteer, { locationId: south.id }),
+            (error) =>
+              error.status === 409 && error.details.conflicts.length === 1,
+          );
+          const attendanceRecords = db.collection('attendance');
+          const northDuty = await attendanceRecords.findOne({
+            volunteerId: northVolunteer._id,
+            attendanceDate: now,
+          });
+          const legacyDuty = await attendanceRecords.findOne({
+            volunteerId: northVolunteer._id,
+            attendanceDate: yesterday,
+          });
+          assert.equal(
+            (
+              await attendance.correctAttendance(
+                legacyDuty._id.toHexString(),
+                {},
+              )
+            ).locationId,
+            undefined,
+          );
+          assert.equal(northDuty.locationName, 'North');
+          const { _id, ...duplicate } = northDuty;
+          await assert.rejects(
+            attendanceRecords.insertOne({ ...duplicate, locationId: south.id }),
+            { code: 11000 },
+          );
+          const grouped = await roster();
+          assert.equal(grouped.total, 2);
+          assert.deepEqual(
+            grouped.groups.map((group) => group.volunteers.length),
+            [1, 1, 0],
+          );
+
+          const renamed = await records.updateEvent(eventId, {
+            locations: [{ id: north.id, name: 'North Annex' }],
+          });
+          assert.equal(renamed.locations.length, 3);
+          const northRoster = (await roster()).groups.find(
+            (group) => group.locationId === north.id,
+          );
+          assert.equal(northRoster.name, 'North Annex');
+          assert.equal(northRoster.volunteers[0].locationName, 'North');
+          await records.updateEvent(eventId, {
+            locations: [{ id: north.id, name: 'North Annex', retire: true }],
+          });
+          await assert.rejects(
+            submit(singleVolunteer, {
+              locationId: north.id,
+              attendanceDate: yesterday,
+              historical: true,
+            }),
+            /unavailable/,
+          );
+          await records.updateEvent(eventId, { multipleLocations: false });
+          const corrected = await attendance.correctAttendance(
+            _id.toHexString(),
+            {},
+          );
+          assert.equal(corrected.locationId, north.id);
+          assert.equal(corrected.locationName, 'North');
+          await assert.rejects(
+            attendance.correctAttendance(_id.toHexString(), {
+              locationId: null,
+            }),
+            /Select a location/,
+          );
+          await submit(singleVolunteer);
+          const historical = await roster();
+          assert.equal(historical.visible, true);
+          assert.equal(historical.total, 3);
+          assert.equal(
+            historical.groups.find((group) => group.locationId === north.id)
+              .retired,
+            true,
+          );
+          assert.equal((await roster(yesterday)).groups[0].locationId, null);
+          const stats = await reports.eventStats(
+            eventId,
+            new URLSearchParams(),
+          );
+          assert.equal(stats.uniqueVolunteers, 3);
+          assert.equal(stats.totalDutyDays, 4);
+          assert.equal(stats.paidDutyDays, 4);
+
+          await records.updateEvent(eventId, { multipleLocations: true });
+          await records.updateVolunteer(southVolunteer._id.toHexString(), {
+            misPending: false,
+            misId: 'roster-001',
+            contactNumber: '01912345678',
+            bkashNumber: '01712345678',
+          });
+          for (const attendanceDate of [
+            '2024-01-31',
+            '2024-02-10',
+            '2024-02-29',
+            '2024-03-01',
+          ])
+            await submit(southVolunteer, {
+              attendanceDate,
+              locationId: south.id,
+            });
+          await submit(southVolunteer, {
+            attendanceDate: '2024-02-11',
+            locationId: locations[2].id,
+          });
+          await submit(singleVolunteer, {
+            attendanceDate: '2024-02-12',
+            locationId: south.id,
+          });
+          const februaryRoster = await roster('2024-02-10');
+          assert.equal(februaryRoster.total, 1);
+          const southRoster = februaryRoster.groups.find(
+            (group) => group.locationId === south.id,
+          );
+          assert.equal(southRoster.volunteers.length, 1);
+          assert.deepEqual(southRoster.volunteers[0], {
+            _id: southVolunteer._id.toHexString(),
+            fullName: southVolunteer.fullName,
+            misId: 'ROSTER-001',
+            contactNumber: '01912345678',
+            bkashNumber: '01712345678',
+            locationName: 'South',
+            locationDutyDays: 2,
+          });
+        },
+      );
     } catch (error) {
       console.error(
         'Sanitized setup diagnostic:',

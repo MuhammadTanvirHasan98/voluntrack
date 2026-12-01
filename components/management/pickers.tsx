@@ -5,11 +5,13 @@ import type {
   Volunteer,
   VolunteerEvent,
   AttendanceCandidate,
+  EventLocation,
 } from '@/lib/management/types';
 import { Alert, Loading, useDebounce, useResource } from './ui';
 function Picker<T extends { _id: string }>({
   label,
   endpoint,
+  options,
   selected,
   title,
   subtitle,
@@ -20,10 +22,11 @@ function Picker<T extends { _id: string }>({
   multiple = false,
 }: {
   label: string;
-  endpoint: string;
+  endpoint?: string;
+  options?: T[];
   selected?: T | null;
   title: (item: T) => string;
-  subtitle: (item: T) => string;
+  subtitle?: (item: T) => string;
   onSelect: (item: T) => void;
   onClear?: () => void;
   extra?: (item: T) => ReactNode;
@@ -83,11 +86,24 @@ function Picker<T extends { _id: string }>({
   }, [open, selected]);
   const query = useDebounce(q),
     listId = useId();
-  const { data, loading, error } = useResource<PageResult<T>>(
-    open
+  const {
+    data: remote,
+    loading,
+    error,
+  } = useResource<PageResult<T>>(
+    open && endpoint
       ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}&limit=20&page=${page}`
       : null,
   );
+  const matching = options?.filter((item) =>
+    title(item).toLowerCase().includes(q.trim().toLowerCase()),
+  );
+  const data = matching
+    ? {
+        items: matching.slice((page - 1) * 20, page * 20),
+        total: matching.length,
+      }
+    : remote;
   function choose(item: T) {
     if (isDisabled?.(item)) return;
     onSelect(item);
@@ -102,7 +118,7 @@ function Picker<T extends { _id: string }>({
       <div className="picker-selected">
         <span>
           <strong>{title(selected)}</strong>
-          <small className="muted"> · {subtitle(selected)}</small>
+          {subtitle && <small className="muted"> · {subtitle(selected)}</small>}
         </span>
         {onClear && (
           <button type="button" aria-label={`Clear ${label}`} onClick={onClear}>
@@ -155,7 +171,7 @@ function Picker<T extends { _id: string }>({
         <div className="search-results" ref={overlay} popover="manual">
           <Alert message={error} />
           <div role="listbox" id={listId} aria-label={label}>
-            {loading ? (
+            {endpoint && loading ? (
               <Loading compact label="Finding records…" />
             ) : data?.items.length ? (
               data.items.map((item, i) => (
@@ -171,7 +187,7 @@ function Picker<T extends { _id: string }>({
                 >
                   <span>
                     <strong>{title(item)}</strong>
-                    <small>{subtitle(item)}</small>
+                    {subtitle && <small>{subtitle(item)}</small>}
                     {extra?.(item)}
                   </span>
                   <span aria-hidden="true">＋</span>
@@ -215,6 +231,31 @@ function Picker<T extends { _id: string }>({
     </div>
   );
 }
+export function LocationPicker({
+  locations,
+  selected,
+  onSelect,
+}: {
+  locations: EventLocation[];
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  const options = locations.map((location) => ({
+    ...location,
+    _id: location.id,
+  }));
+  return (
+    <Picker
+      label="Search and select a location…"
+      options={options.filter((location) => !location.retiredOn)}
+      selected={options.find((location) => location.id === selected)}
+      title={(location) => location.name}
+      subtitle={(location) => (location.retiredOn ? 'Retired' : 'Location')}
+      onSelect={(location) => onSelect(location.id)}
+      onClear={() => onSelect('')}
+    />
+  );
+}
 export function EventPicker({
   selected,
   onSelect,
@@ -243,7 +284,7 @@ export function EventPicker({
       onClear={onClear}
       title={(e: VolunteerEvent) => e.name}
       subtitle={(e) =>
-        `${e.status} · ${e.paymentType === 'paid' ? 'Paid Event' : e.paymentType === 'unpaid' ? 'Unpaid Event' : 'Unclassified'}${e.location ? ' · ' + e.location : ''}`
+        `${e.status} · ${e.paymentType === 'paid' ? 'Paid Event' : e.paymentType === 'unpaid' ? 'Unpaid Event' : 'Unclassified'}${e.multipleLocations ? ' · Multiple locations' : e.location ? ' · ' + e.location : ''}`
       }
     />
   );

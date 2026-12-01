@@ -1,13 +1,22 @@
 import 'server-only';
-import type { Document } from 'mongodb';
+import type { Document, ObjectId } from 'mongodb';
 import { database, id } from './database';
-import { dateRange, pagination, today, weekStart, text } from './domain';
+import {
+  date,
+  dateRange,
+  monthWindow,
+  pagination,
+  today,
+  weekStart,
+  text,
+} from './domain';
 import {
   monthlyVolunteers,
   paymentMatch,
   paymentAccumulators,
 } from './monthly';
 import { getRecord, searchFilter } from './records';
+import type { EventLocationConfig, LocationAttendance } from './types';
 
 export function attendanceMatch(params: URLSearchParams): Document {
   const { from, to } = dateRange(params),
@@ -274,6 +283,134 @@ export async function eventVolunteers(
     ],
     params,
   );
+}
+export async function eventLocationAttendance(
+  eventId: string,
+  params: URLSearchParams,
+): Promise<LocationAttendance> {
+  const day = date(params.get('date') ?? today(), 'Attendance date');
+  const { from, to } = monthWindow(day.slice(0, 7));
+  const event = (await getRecord('events', eventId)) as EventLocationConfig;
+  const attendance = (await database()).collection('attendance');
+  const key = id(eventId);
+  const visible =
+    event.multipleLocations === true ||
+    (!!event.locations?.length &&
+      !!(await attendance.findOne(
+        { eventId: key, locationId: { $exists: true } },
+        { projection: { _id: 1 } },
+      )));
+  if (!visible) return { visible, total: 0, groups: [] };
+
+  type Group = LocationAttendance['groups'][number];
+  const groups = new Map<string | null, Group>();
+  const locations = new Map((event.locations ?? []).map((l) => [l.id, l]));
+  if (event.multipleLocations)
+    for (const location of locations.values())
+      if (!location.retiredOn)
+        groups.set(location.id, {
+          locationId: location.id,
+          name: location.name,
+          retired: false,
+          volunteers: [],
+        });
+
+  let total = 0;
+  const roster = attendance.aggregate<{
+    locationId?: string;
+    locationName?: string;
+    volunteer: Omit<Group['volunteers'][number], '_id' | 'locationName'> & {
+      _id: ObjectId;
+    };
+  }>([
+    { $match: { eventId: key, attendanceDate: day } },
+    {
+      $lookup: {
+        from: 'volunteers',
+        localField: 'volunteerId',
+        foreignField: '_id',
+        pipeline: [
+          {
+            $project: {
+              _id: 0,
+              fullName: 1,
+              misId: 1,
+              contactNumber: 1,
+              bkashNumber: 1,
+            },
+          },
+        ],
+        as: 'person',
+      },
+    },
+    {
+      $lookup: {
+        from: 'attendance',
+        localField: 'volunteerId',
+        foreignField: 'volunteerId',
+        let: { location: { $ifNull: ['$locationId', null] } },
+        pipeline: [
+          {
+            $match: {
+              eventId: key,
+              attendanceDate: { $gte: from, $lte: to },
+              $expr: {
+                $and: [
+                  { $ne: ['$$location', null] },
+                  { $eq: ['$locationId', '$$location'] },
+                ],
+              },
+            },
+          },
+          { $count: 'days' },
+        ],
+        as: 'locationMonth',
+      },
+    },
+    {
+      $project: {
+        locationId: 1,
+        locationName: 1,
+        volunteer: {
+          _id: '$volunteerId',
+          fullName: {
+            $ifNull: [
+              { $arrayElemAt: ['$person.fullName', 0] },
+              'Unknown volunteer',
+            ],
+          },
+          misId: { $arrayElemAt: ['$person.misId', 0] },
+          contactNumber: { $arrayElemAt: ['$person.contactNumber', 0] },
+          bkashNumber: { $arrayElemAt: ['$person.bkashNumber', 0] },
+          locationDutyDays: {
+            $ifNull: [{ $arrayElemAt: ['$locationMonth.days', 0] }, null],
+          },
+        },
+      },
+    },
+    { $sort: { 'volunteer.fullName': 1, 'volunteer._id': 1 } },
+  ]);
+  for await (const row of roster) {
+    const locationId = row.locationId ?? null;
+    let group = groups.get(locationId);
+    if (!group) {
+      const location = locationId ? locations.get(locationId) : undefined;
+      group = {
+        locationId,
+        name: location?.name ?? row.locationName ?? 'No location assigned',
+        retired: !!location?.retiredOn,
+        volunteers: [],
+      };
+      groups.set(locationId, group);
+    }
+    group.volunteers.push({
+      ...row.volunteer,
+      _id: row.volunteer._id.toHexString(),
+      locationName: row.locationName,
+    });
+    total++;
+  }
+  return { visible, total, groups: [...groups.values()] };
 }
 export async function leaderboard(params: URLSearchParams) {
   return monthlyVolunteers(params);
